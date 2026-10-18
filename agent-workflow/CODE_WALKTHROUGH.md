@@ -7,8 +7,9 @@ This is an index of project-specific explanations, not a substitute for them. Te
 | Schema & Multi-Asset Seed (`SEED_SQL`) | `data/etl/init_schema.py` | `830f1bf` (`dev`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Tested & Verified (`assets` has ETH=1, BTC=2) |
 | CoinGecko ETL (`fetch_prices`, `save_prices`, `main`) | `data/etl/fetch_prices.py` | `830f1bf` (`dev`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Tested & Verified (`ETH: wrote 31 rows`, `BTC: wrote 31 rows`) |
 | SQL Analytics Labs 01–05 | `labs/sql/01_fundamentals.sql` .. `05_query_performance.sql` | `5d0c134` (`feature/labs-sql-01`) | `TECHNICAL_WALKTHROUGH.md` | — | `MULTI_LANGUAGE_COMPARISONS.md` | Exercises 1–4 verified in DBeaver 26.2.2 |
-| ERC-20 Smart Contract (`BlockyToken`) | `labs/solidity/BlockyToken.sol` | `3effe17` (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Applied & Compiled (`7984` hex chars via `solc 0.8.20`) |
-| Python Web3 Compiler & Deployer (`compile_contract`, `main`) | `labs/solidity/deploy_token.py` | `3effe17` (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | — | Executed (Compiled + Sepolia RPC `11155111` + tx signed; awaiting gas) |
+| ERC-20 Smart Contract (`BlockyToken`) | `labs/solidity/BlockyToken.sol` | `3effe17` (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Deployed on Sepolia (`0x39e1B4440B08122Cc54772c2181899A86b03569f`) |
+| Python Web3 Compiler & Deployer (`compile_contract`, `main`) | `labs/solidity/deploy_token.py` | `3effe17` (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | — | Tested & Verified (tx `0x52e02585...83f770a1`) |
+| Python ERC-20 Reader (`ERC20_ABI`, `main`) | `labs/solidity/read_token.py` | Working tree (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Tested & Verified (`1,000,000.00 BLOCKY`) |
 
 ## Rules
 - Record real file/function references and Git revision or diff baseline.

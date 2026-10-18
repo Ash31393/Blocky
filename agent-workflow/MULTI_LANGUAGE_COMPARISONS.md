@@ -26,3 +26,33 @@
    - **SQL (SQLite)** `INTEGER` is up to 64-bit signed (`-9.22e18` to `+9.22e18`), which means a raw 256-bit Ethereum wei balance (`10^24` for 1M tokens) exceeds SQLite's 64-bit integer limit and must be stored as `TEXT` or scaled decimal in SQLite!
 
 **Limitations:** Examples above are pedagogical comparisons showing how each language models account state; Python and SQL do not execute inside the `.sol` file.
+
+---
+
+### Concept: Interface Definitions (ABI) & Read-Only Queries
+- **Source language and path:** Python — `labs/solidity/read_token.py` (lines 7–54)
+- **Revision:** working tree (`feature/web3-solidity-lab`)
+- **Chosen enabled comparison languages:** `python`, `solidity`, `sql`, `typescript` / `react`
+
+**Shared idea:** Declaring a typed schema/interface for remote state and executing a side-effect-free read query against a specific record or contract address.
+
+| Language / Tool | Minimal illustrative syntax | Main conceptual difference |
+|---|---|---|
+| **Python** (`web3.py` in `read_token.py`) | `contract = w3.eth.contract(address=ADDR, abi=ERC20_ABI)`<br>`raw = contract.functions.balanceOf(WALLET).call()` | `ERC20_ABI` is a runtime Python `list[dict]` inspected dynamically to ABI-encode selector + arguments into an `eth_call` JSON-RPC request and decode `uint256` into a Python `int`. |
+| **Solidity** (`BlockyToken.sol`) | `mapping(address => uint256) public balanceOf;`<br>*(or explicit)* `function balanceOf(address a) external view returns (uint256)` | Marking a state variable `public` auto-generates a `view` getter in bytecode. The `view` mutability guarantees the EVM `STATICCALL` opcode cannot modify state. |
+| **SQL** (Query language) | `SELECT balance FROM balances WHERE address = :wallet;` | Declarative query over a relational table/view. The DB engine parses the SQL against its internal catalog schema rather than requiring the client to supply an ABI definition. |
+| **TypeScript / React** (`viem` / `wagmi`) | `const raw = await publicClient.readContract({`<br>`  address, abi: erc20Abi, functionName: "balanceOf", args: [wallet]`<br>`});` *(or `useReadContract` hook in React)* | With `as const` on the ABI, TypeScript infers exact argument and return types (`bigint`) at **compile time**, whereas Python `web3.py` resolves ABI types at **runtime**. |
+
+**Semantics to watch:**
+1. **Client-Supplied Schema (ABI) vs. Server-Side Schema (SQL):** EVM bytecode on-chain stores only raw 4-byte function selectors (e.g., `0x70a08231` for `balanceOf(address)`) and 32-byte words—it does not store function names or types. If your client-side `ERC20_ABI` in Python or TypeScript declares the wrong output type, decoding fails or misinterprets bytes on the client. In SQL, the database server owns and enforces the table/view schema.
+2. **Read-Only Enforcement (`view` / `.call()` vs. `SELECT`):**
+   - In **Python (`web3.py`)** and **TypeScript (`viem`)**, `.call()` / `readContract` invokes the RPC method `eth_call`, which executes locally on the RPC node's current state snapshot without signing a transaction, spending gas, or broadcasting to consensus.
+   - In **Solidity**, `stateMutability: "view"` compiles to expect `STATICCALL`, which reverts at the EVM level if any state write (`SSTORE`) is attempted.
+   - In **SQL**, `SELECT` is read-only by statement type and runs inside a read transaction snapshot.
+3. **Number Precision Across Boundaries (`uint256` $\rightarrow$ `int` / `bigint` / `float`):**
+   - **Python** transparently decodes Solidity `uint256` into an arbitrary-precision `int`, though `raw_balance / (10**decimals)` (line 54) converts it to an IEEE-754 `float` (53 bits of significand precision, ~15–17 decimal digits).
+   - **TypeScript (`viem`)** decodes `uint256` into a native JS `bigint` (`1000000000000000000n`) because standard JS `number` (`float64`) cannot safely represent integers above \(2^{53} - 1\).
+   - **React** components cannot execute async RPC calls directly during render; in React, `readContract` is wrapped in state/effect hooks (e.g., `useReadContract` from `wagmi`) that manage loading, caching, and re-rendering when data arrives.
+
+**Limitations:** Examples above are pedagogical comparisons; React is a UI library (using hooks around `viem`/`ethers` for state lifecycle) and SQL is a declarative query language rather than a general-purpose programming language.
+

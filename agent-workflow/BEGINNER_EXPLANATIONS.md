@@ -57,3 +57,31 @@ Once we supplied the 32-byte private key, Python mathematically derived the 20-b
 **Where the analogy breaks:** Even though L2s settle onto Ethereum Sepolia, each L2 has its own independent **RPC URL**, **Chain ID**, and native gas balance—so `SepoliaETH` on Ethereum Sepolia does not automatically appear on `Metis Sepolia` unless bridged.
 
 **What to remember:** All of them speak the same **EVM / Solidity** language, so your `BlockyToken.sol` works on every single one just by changing `RPC_URL` and `CHAIN_ID`!
+
+---
+
+### Topic: Reading Smart Contracts with an ABI & `.call()` vs. Writing Transactions (`read_token.py`)
+- **Source:** `labs/solidity/read_token.py`
+- **Revision:** working tree (`feature/web3-solidity-lab`)
+
+**Plain-English summary:** A deployed smart contract on the blockchain is stored as raw, compiled machine bytecode without human-readable function names. To read data from it in Python, you give `web3.py` the contract's **address** plus an **ABI (Application Binary Interface)**—a JSON menu of functions, inputs, and return types—and use `.call()` to query a single RPC node for free without a private key or gas fees.
+
+**Analogy:** Think of interacting with a smart contract like visiting a **museum exhibit behind glass**:
+- The **ABI** (`ERC20_ABI`) is the **visitor's translation guide** that tells you which buttons exist on the display (`name()`, `decimals()`, `balanceOf(account)`) and what format the screen will reply in (`string`, `uint8`, `uint256`).
+- Using **`.call()`** (`read_token.py`) is **looking through the glass at your local museum branch (the RPC node)**: it is instant, completely free, and you don't need to show ID (no private key) because you aren't touching or changing anything inside the case.
+- Sending a **write transaction** (`deploy_token.py` or `transfer()`) is **hiring an armored courier to unlock the case and update the exhibit across every museum branch worldwide**: you must sign with your private key, pay a gas fee, and wait for the network to confirm the new block.
+
+**Mini example:**
+```python
+contract = w3.eth.contract(address=TOKEN_ADDRESS, abi=ERC20_ABI)
+decimals = contract.functions.decimals().call()          # returns 18
+raw_balance = contract.functions.balanceOf(WALLET_ADDRESS).call()
+human_balance = raw_balance / (10**decimals)             # shifts decimal point 18 places left
+```
+
+**Where the analogy breaks:**
+1. **No decimals on the blockchain:** Unlike a museum placard that can print `"1,000,000.00"`, the EVM has no floating-point numbers. Just as a bank computer stores `$10.50` as `1050` cents (`2` decimals), `BlockyToken` stores balances in smallest indivisible units using `18` decimals—so `1,000,000` tokens is stored on-chain as `1000000000000000000000000` (`raw_balance`), and Python divides by `10 ** 18` for human display.
+2. **You are trusting one RPC node's view:** Because `.call()` only asks a single RPC server (`RPC_URL`) to read its local copy of the blockchain rather than reaching new network consensus, a lagging or out-of-sync RPC node could return slightly stale data.
+
+**What to remember:** Reading state with `.call()` needs only `RPC_URL + contract address + ABI` (free, instant, no private key); writing state needs a signed transaction and gas; and on-chain token balances are always raw integers scaled by `10 ** decimals`.
+
