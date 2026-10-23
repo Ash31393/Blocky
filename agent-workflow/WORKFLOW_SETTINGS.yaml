@@ -2,8 +2,8 @@
 # Save/push automation must be installed separately; default is manual meaningful checkpoints.
 triggers:
   on_file_save: false
-  on_git_push: true            # desired future hook/CI trigger, not currently automatic
-  on_meaningful_change: true  # conversational checkpoint; ask main agent to run
+  on_git_push: true # desired future hook/CI trigger, not currently automatic
+  on_meaningful_change: true # conversational checkpoint; ask main agent to run
   on_git_commit: false
   allow_manual_checkpoint: true
   deduplicate_same_revision: true
@@ -16,7 +16,7 @@ agents:
     explain_concepts: true
   analogy_writer:
     enabled: true
-    length: medium             # short | medium
+    length: medium # short | medium
     use_real_world_analogies: true
   multi_language_educator:
     enabled: true
@@ -39,7 +39,7 @@ multi_language:
   allow_specialist_subagents: true
   compare_relevant_languages_only: true
   limit_comparison_languages: false
-  max_comparison_languages: 4   # only used when limit_comparison_languages: true
+  max_comparison_languages: 4 # only used when limit_comparison_languages: true
   write_separate_comparison_file: true
   generate_complete_translations: false
   show_comparisons_in_main_chat: false
@@ -58,15 +58,15 @@ multi_language:
     csharp: true
     go: true
     sql: true
-    html: false
-    css: false
-    bash: false
-    powershell: false
-    haskell: false
+    html: true
+    css: true
+    bash: true
+    powershell: true
+    haskell: true
     lua: false
-    gdscript: false
-    kotlin: false
-    swift: false
+    gdscript: true
+    kotlin: true
+    swift: true
     dart: false
     ruby: false
     r: false
@@ -134,7 +134,7 @@ documentation:
   include_alternative_solutions: true
 
 testing:
-  run_after_meaningful_change: true  # only with user-approved commands
+  run_after_meaningful_change: true # only with user-approved commands
   auto_fix_failed_tests: false
 
 git_workflow:

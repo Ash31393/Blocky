@@ -56,3 +56,34 @@
 
 **Limitations:** Examples above are pedagogical comparisons; React is a UI library (using hooks around `viem`/`ethers` for state lifecycle) and SQL is a declarative query language rather than a general-purpose programming language.
 
+---
+
+### Concept: Building, Signing, and Broadcasting a State-Changing ERC-20 Transfer
+- **Source language and path:** Python — `labs/solidity/transfer_token.py` (lines 28–84)
+- **Revision:** working tree (`feature/web3-solidity-lab`)
+- **Chosen enabled comparison languages:** `python`, `typescript`, `rust`, `solidity`
+
+**Shared idea:** Constructing an ABI-encoded call to `transfer(address,uint256)`, attaching replay-protection metadata (`chainId`, `nonce`, gas parameters), signing locally with a secp256k1 private key, broadcasting the raw signed payload (`eth_sendRawTransaction`), and awaiting block inclusion (`eth_getTransactionReceipt`).
+
+| Language / Library | Minimal illustrative syntax | Main conceptual difference |
+|---|---|---|
+| **Python** (`web3.py` in `transfer_token.py`) | `tx = contract.functions.transfer(to, raw_amount).build_transaction({"chainId": CHAIN_ID, "from": acct.address, "nonce": w3.eth.get_transaction_count(acct.address)})`<br>`signed = acct.sign_transaction(tx)`<br>`tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)`<br>`receipt = w3.eth.wait_for_transaction_receipt(tx_hash)` | Synchronous, explicit 4-step pipeline (`build_transaction` $\rightarrow$ `sign_transaction` $\rightarrow$ `send_raw_transaction` $\rightarrow$ `wait_for_transaction_receipt`). ABI and dictionary keys are validated at **runtime**. |
+| **TypeScript** (`viem` / `ethers`) | **viem:**<br>`const hash = await walletClient.writeContract({ address, abi: erc20Abi, functionName: "transfer", args: [to, rawAmount] });`<br>`const receipt = await publicClient.waitForTransactionReceipt({ hash });` | Asynchronous (`Promise` / `async`/`await`). `walletClient.writeContract` automatically queries the nonce, estimates gas/fees, signs locally, and sends the raw transaction. With `as const` ABI, `args: [Address, bigint]` is checked at **compile time**. |
+| **Rust** (`alloy`) | `sol! { #[sol(rpc)] interface IERC20 { function transfer(address to, uint256 amount) external returns (bool); } }`<br>`let pending = contract.transfer(to, U256::from(raw_amount)).send().await?;`<br>`let receipt = pending.get_receipt().await?;` | Zero-cost compile-time code generation via the `sol!` procedural macro. A `Provider` with `EthereumWallet` filler populates `nonce`, `chain_id`, and EIP-1559 fees, signs, and broadcasts; errors propagate via `Result<T, E>` and `?`. |
+| **Solidity** (`BlockyToken.sol` on-chain target) | `function transfer(address to, uint256 amount) public returns (bool)` | Executes **inside** the EVM only after a validator includes the signed transaction in a block. `msg.sender` is cryptographically recovered from the ECDSA signature (`v, r, s`) rather than passed as a function argument. |
+
+---
+
+### Concept: Upserting 256-Bit On-Chain Integer Balances into a Relational Database
+- **Source language and path:** Python + SQL (SQLite) — `labs/solidity/read_token.py` (lines 57–126)
+- **Revision:** working tree (`feature/web3-solidity-lab`)
+- **Chosen enabled comparison languages:** `python`, `sql`, `rust`
+
+**Shared idea:** Persisting on-chain token balances keyed by `(wallet_address, token_address)` idempotently—inserting new token rows or updating existing rows on conflict—without overflowing the database's integer storage type when storing 256-bit `uint256` wei values.
+
+| Stack / Engine | Minimal illustrative syntax | Main conceptual difference |
+|---|---|---|
+| **Python + SQLite** (`sqlite3` in `read_token.py`) | `raw_balance TEXT NOT NULL, human_balance REAL NOT NULL, PRIMARY KEY (wallet_address, token_address)`<br>`INSERT INTO wallet_balances (...) VALUES (?, ?, ..., ?) ON CONFLICT(wallet_address, token_address) DO UPDATE SET raw_balance = excluded.raw_balance, ...` | SQLite `INTEGER` is capped at signed 64-bit (`i64`, max \(\approx 9.22 \times 10^{18}\)). Converting `raw_balance` via `str(raw_balance)` stores exact base-10 digits in `TEXT`, while `human_balance` (`REAL` / `f64`) provides SQL numeric sorting/filtering. |
+| **PostgreSQL** (`NUMERIC(78, 0)`) | `raw_balance NUMERIC(78, 0) NOT NULL, human_balance NUMERIC(78, 18) NOT NULL, PRIMARY KEY (wallet_address, token_address)` | PostgreSQL's arbitrary-precision `NUMERIC(78, 0)` natively holds up to 78 decimal digits (covering \(2^{256}-1 \approx 1.1579 \times 10^{77}\)) and supports exact server-side arithmetic (`SUM`, `>`, `ORDER BY`) without `TEXT` or `float64` precision loss. |
+| **Rust + `sqlx`** (SQLite or Postgres) | `sqlx::query!("INSERT INTO wallet_balances ... ON CONFLICT (wallet_address, token_address) DO UPDATE ...", ...).execute(&pool).await?;` | `sqlx::query!` connects to the development database at **compile time** to verify SQL syntax, table/column names, and Rust parameter types before the binary can compile. |
+

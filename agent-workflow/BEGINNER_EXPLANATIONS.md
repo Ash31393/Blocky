@@ -85,3 +85,41 @@ human_balance = raw_balance / (10**decimals)             # shifts decimal point 
 
 **What to remember:** Reading state with `.call()` needs only `RPC_URL + contract address + ABI` (free, instant, no private key); writing state needs a signed transaction and gas; and on-chain token balances are always raw integers scaled by `10 ** decimals`.
 
+---
+
+### Topic: Sending an On-Chain Token Transfer (`transfer_token.py`)
+- **Source:** `labs/solidity/transfer_token.py` (lines 1–88)
+- **Revision:** working tree (`feature/web3-solidity-lab`)
+
+**Plain-English summary:** Unlike `.call()`, which privately asks a single node to read a balance for free, transferring tokens modifies the blockchain's shared ledger across every node. To do this safely from Python, you follow a four-step pipeline: **build** an unsigned transaction dictionary (including your sequential `nonce`), **sign** it locally with your private key, **broadcast** the signed bytes to the network, and **wait** for a validator to seal it into a confirmed block receipt.
+
+**Analogy:** Sending an ERC-20 `transfer()` is like **writing, signing, and mailing a numbered paper check**:
+- **`build_transaction({...})` + `nonce`:** Filling out the blank check—writing who the check is for (`RECIPIENT_ADDRESS`), the exact integer amount (`raw_amount`), which bank network handles it (`chainId`), and the pre-printed **check number** (`nonce = w3.eth.get_transaction_count(account.address)`). That sequential check number prevents someone from photocopying your check and cashing it a second time ("replay protection").
+- **`account.sign_transaction(tx)`:** Signing the bottom of the check at your own desk. Your private key never leaves your computer; it mathematically stamps the transaction payload so anyone can verify you authorized those exact details.
+- **`w3.eth.send_raw_transaction(signed_tx.raw_transaction)`:** Dropping the signed check into the outgoing mailbox (the network mempool). You immediately get a tracking number back (`tx_hash`), even though the money hasn't moved yet.
+- **`w3.eth.wait_for_transaction_receipt(tx_hash)`:** Waiting for the bank's clearinghouse to process the check and hand you a stamped **cleared receipt** (`blockNumber`, `gasUsed`) proving the balances have officially updated.
+
+**Where the analogy breaks:**
+1. **Strict sequential ordering & irreversibility:** With paper checks, you can write check #105 before check #104 clears, or call the bank to put a stop-payment on a check in the mail. On Ethereum, transactions from your address must execute in strict `nonce` order (`0, 1, 2, ...`), and once a signed transaction is mined into a block, no bank manager can reverse it.
+2. **Signature vs. cryptography:** A handwritten ink signature looks the same on every check and can be forged if someone sees it. A cryptographic ECDSA signature changes completely if even a single digit of `raw_amount`, `to`, `nonce`, or `chainId` is altered, making tampering mathematically impossible without the private key.
+
+**What to remember:** State-changing writes always follow **Build (`nonce` + `chainId`) → Sign locally → Broadcast (`tx_hash`) → Wait for Receipt (`blockNumber`)**.
+
+---
+
+### Topic: Syncing On-Chain Balances into SQLite (`ON CONFLICT ... DO UPDATE` & `uint256` as `TEXT`)
+- **Source:** `labs/solidity/read_token.py` (lines 55–128)
+- **Revision:** working tree (`feature/web3-solidity-lab`)
+
+**Plain-English summary:** After reading live token balances from Sepolia, `read_token.py` caches the latest snapshot in a local SQLite table (`wallet_balances`) keyed by `(wallet_address, token_address)`. It uses an **upsert** (`ON CONFLICT ... DO UPDATE`) so re-running the script overwrites the existing row for that wallet-and-token pair instead of crashing or creating duplicate rows, and it stores the raw 256-bit blockchain integer as `TEXT` (`str(raw_balance)`) because it is far too large for SQLite's 64-bit `INTEGER` column.
+
+**Analogy:** Think of `wallet_balances` as your **personal accounting binder** that you update after checking your bank balances:
+- **Composite `PRIMARY KEY (wallet_address, token_address)` + `ON CONFLICT ... DO UPDATE`:** Instead of taping a brand-new sticky note into your binder every time you check your balance after a check clears, each `(wallet, token)` pair has **one dedicated line** in your binder. If that line doesn't exist yet, you write it in (`INSERT`); if it's already there (`ON CONFLICT`), you erase the old balance and timestamp and write the newly proposed values (`excluded.raw_balance`, `excluded.human_balance`, `excluded.fetched_at`).
+- **Storing `raw_balance` as `TEXT` (`str(raw_balance)`) vs. `human_balance` as `REAL`:** Standard database `INTEGER` boxes are built like an **8-digit pocket calculator screen** (64-bit signed integer, maxing out around \(9.22 \times 10^{18}\)—barely `9.22` tokens at 18 decimals!). Meanwhile, Ethereum's `uint256` is a **78-digit industrial warehouse counter** (up to \(\approx 1.15 \times 10^{77}\)). Writing it down as a **character-by-character string (`TEXT`)** preserves every single digit without overflow, while `human_balance` (`REAL`) gives you a convenient decimal number for quick charts and sorting.
+
+**Where the analogy breaks:**
+1. **`TEXT` sorting and math in SQL:** Once a number is stored as `TEXT`, SQLite treats it like a word in a dictionary rather than a number—meaning alphabetical sorting considers `"200"` greater than `"1000"`, and you cannot accurately sum huge `uint256` values in SQL without converting them back to arbitrary-precision integers in Python.
+2. **Snapshot vs. transaction history:** Because `ON CONFLICT(wallet_address, token_address) DO UPDATE` overwrites the row in place, this table only remembers your **latest balance snapshot**, not an audit trail of historical transfers over time.
+
+**What to remember:** Use `ON CONFLICT ... DO UPDATE` (`excluded.<column>`) to keep a single up-to-date row per `(wallet_address, token_address)`, and always store 256-bit raw blockchain integers as `TEXT` in SQLite to prevent 64-bit integer overflow.
+

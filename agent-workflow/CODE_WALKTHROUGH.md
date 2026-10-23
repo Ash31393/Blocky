@@ -9,7 +9,8 @@ This is an index of project-specific explanations, not a substitute for them. Te
 | SQL Analytics Labs 01–05 | `labs/sql/01_fundamentals.sql` .. `05_query_performance.sql` | `5d0c134` (`feature/labs-sql-01`) | `TECHNICAL_WALKTHROUGH.md` | — | `MULTI_LANGUAGE_COMPARISONS.md` | Exercises 1–4 verified in DBeaver 26.2.2 |
 | ERC-20 Smart Contract (`BlockyToken`) | `labs/solidity/BlockyToken.sol` | `3effe17` (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Deployed on Sepolia (`0x39e1B4440B08122Cc54772c2181899A86b03569f`) |
 | Python Web3 Compiler & Deployer (`compile_contract`, `main`) | `labs/solidity/deploy_token.py` | `3effe17` (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | — | Tested & Verified (tx `0x52e02585...83f770a1`) |
-| Python ERC-20 Reader (`ERC20_ABI`, `main`) | `labs/solidity/read_token.py` | Working tree (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Tested & Verified (`1,000,000.00 BLOCKY`) |
+| Python ERC-20 Reader & SQLite ETL (`ERC20_ABI`, `init_wallet_table`, `main`) | `labs/solidity/read_token.py` | Working tree (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Tested & Verified (`999,750.00 BLOCKY`, `25.00 LINK` saved to SQLite) |
+| Python ERC-20 Transfer (`TRANSFER_ABI`, `main`) | `labs/solidity/transfer_token.py` | Working tree (`feature/web3-solidity-lab`) | `TECHNICAL_WALKTHROUGH.md` | `BEGINNER_EXPLANATIONS.md` | `MULTI_LANGUAGE_COMPARISONS.md` | Tested & Verified (Block `#11959825`, tx `0xf0ea15d9...88b9fad`) |
 
 ## Rules
 - Record real file/function references and Git revision or diff baseline.

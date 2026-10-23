@@ -33,7 +33,8 @@ def main():
     private_key = (
         os.getenv("PRIVATE_KEY")
         or getpass.getpass(
-            "Paste your MetaMask Sepolia account Private Key (hidden input, or press Enter to skip deploy): "
+            "Paste your MetaMask Sepolia account Private Key "
+            "(hidden input, or press Enter to skip deploy): "
         ).strip()
     )
     if not private_key:

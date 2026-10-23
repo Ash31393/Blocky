@@ -108,3 +108,58 @@
 - **4-Byte Selectors & `eth_call`:** EVM bytecode dispatches calls by matching the first 4 bytes of `keccak256("signature")` (e.g., `balanceOf(address)` $\rightarrow$ `0x70a08231`). Because `.call()` executes locally on the RPC node's state snapshot via `eth_call`, it costs zero gas, requires no private key, and returns immediately.
 - **Precision Tradeoff (`float` vs `Decimal`):** Python `int` has arbitrary precision, whereas `float` (`raw_balance / (10**decimals)`) has 53 bits of significand (~15–17 decimal digits). For exact sub-wei financial accounting, `Decimal(raw_balance) / (Decimal(10) ** decimals)` preserves all 18 decimal places without binary floating-point rounding. Always scale dynamically by `10**decimals` rather than hardcoding `w3.from_wei(..., "ether")`, because tokens like `USDC`/`USDT` use `6` decimals instead of `18`.
 
+---
+
+### Topic / symbol: `TRANSFER_ABI` and `main` (Signed On-Chain ERC-20 State Transition)
+- **Source path:** `labs/solidity/transfer_token.py`
+- **Function/class:** `TRANSFER_ABI` (module-level constant), `main()`
+- **Git revision or diff baseline:** Working tree on `feature/web3-solidity-lab` relative to `3effe17`
+- **Code status:** Applied, Executed & Confirmed on Ethereum Sepolia (Block `#11959825`, Gas used: `141629`, tx `0xf0ea15d9fabc0fce660b60f2c16a01f0b60bedfa171578c8e56506c2988b9fad`, transferred `250 BLOCKY` from `0x92Baa12D2E1B48A5827EFd2D06c07108a8Cf7D38` to `0x1111111111111111111111111111111111111111`)
+
+#### Purpose and context
+While `read_token.py` performs free, read-only queries (`eth_call`) against a single RPC node's local state snapshot, mutating the global EVM state tree—such as moving `250 BLOCKY` from one wallet to another—requires constructing, cryptographically signing, and broadcasting a state-changing transaction (`eth_sendRawTransaction`). `transfer_token.py` loads the sender's private key locally, queries the token's `decimals()` to scale `250` whole tokens into `250000000000000000000` raw `uint256` base units, builds an EIP-1559 transaction calling `BlockyToken.transfer(address,uint256)` (`selector: 0xa9059cbb`), signs the payload locally using secp256k1 ECDSA so the private key never leaves the machine, broadcasts the raw signed bytes to Ethereum Sepolia, waits for block inclusion, and verifies the post-transaction balances of both sender (`999,750.00 BLOCKY`) and recipient (`250.00 BLOCKY`).
+
+#### Line-by-line explanation (`labs/solidity/transfer_token.py`, lines 1–88)
+- **Lines 1–2 (`import getpass`, `import os`):**
+  - `getpass`: Standard library module that reads terminal input with echo disabled so the user's 64-hex-character private key is never printed to the screen or saved in shell history.
+  - `os`: Standard library module providing `os.getenv("PRIVATE_KEY")` for non-interactive environment variable lookup.
+- **Line 4 (`from web3 import Web3`):** Imports the main `Web3` client class from `web3.py`.
+- **Lines 6–10 (`RPC_URL`, `CHAIN_ID`, `TOKEN_ADDRESS`, `RECIPIENT_ADDRESS`, `HUMAN_AMOUNT`):**
+  - `RPC_URL = "https://ethereum-sepolia-rpc.publicnode.com"` (`str`): HTTPS endpoint for Ethereum Sepolia JSON-RPC.
+  - `CHAIN_ID = 11155111` (`int`): Ethereum Sepolia's unique EIP-155 network identifier. Binding `chainId` inside the signed payload prevents **cross-chain replay attacks**.
+  - `TOKEN_ADDRESS = "0x39e1B4440B08122Cc54772c2181899A86b03569f"` (`str`): The deployed `BlockyToken` contract address on Sepolia.
+  - `RECIPIENT_ADDRESS = "0x1111111111111111111111111111111111111111"` (`str`): A valid 20-byte EIP-55 address used as the test recipient.
+  - `HUMAN_AMOUNT = 250` (`int`): The human-denominated number of whole `BLOCKY` tokens to transfer before scaling by \(10^{\text{decimals}}\).
+- **Lines 12–37 (`TRANSFER_ABI = [...]`):**
+  - Minimal JSON ABI array containing only the three contract functions needed by this script: `decimals` (`view`), `balanceOf` (`view`), and `transfer` (`nonpayable`).
+- **Lines 40–54 (`def main():`, `w3`, `contract`, `private_key`, `account`):**
+  - Initializes the `Web3` client over HTTP, binds `contract`, reads `PRIVATE_KEY` or prompts via `getpass.getpass(...)`, and derives the `LocalAccount` signer via `w3.eth.account.from_key(private_key)`.
+- **Lines 55–56 (`decimals = ...`, `raw_amount = HUMAN_AMOUNT * (10**decimals)`):**
+  - Calls `decimals()` via a free `eth_call` (`18`), then computes `250 * (10**18)` using Python's arbitrary-precision `int` exponentiation (`250000000000000000000`).
+- **Lines 62–68 (`tx = contract.functions.transfer(RECIPIENT_ADDRESS, raw_amount).build_transaction({...})`):**
+  - ABI-encodes `transfer(address,uint256)` (`0xa9059cbb` + 32-byte padded address + 32-byte `uint256`), attaches `"chainId": CHAIN_ID`, `"from": account.address`, and `"nonce": w3.eth.get_transaction_count(account.address)`, and estimates EIP-1559 gas parameters.
+- **Lines 70–72 (`signed_tx = account.sign_transaction(tx)`, `tx_hash = w3.eth.send_raw_transaction(...)`):**
+  - Signs the RLP-serialized transaction locally using secp256k1 ECDSA and broadcasts `signed_tx.raw_transaction` to the Sepolia mempool.
+- **Lines 74–83 (`receipt = w3.eth.wait_for_transaction_receipt(tx_hash)`, post-transfer `balanceOf` checks):**
+  - Polls until Block `#11959825` confirms the transaction, then verifies `sender_bal` (`999,750.00 BLOCKY`) and `recipient_bal` (`250.00 BLOCKY`).
+
+#### Underlying concepts (`transfer_token.py`)
+1. **`stateMutability`: `"view"` vs. `"nonpayable"`:** `"view"` functions only read storage (`SLOAD`) and run free via `.call()`. `"nonpayable"` functions mutate state (`SSTORE` / `LOG3`) via signed transactions and reject accidentally attached native ETH (`msg.value == 0`).
+2. **Account `nonce` & Replay Protection:** Every EOA has a strictly sequential transaction counter (`nonce`). Once transaction `nonce = N` executes, the EVM increments the account's nonce so the same signed bytes can never be replayed.
+3. **Why `Gas used: 141629` Includes Cold `SSTORE` Initialization:** Updating the sender's non-zero balance slot updates an existing leaf, whereas crediting `0x1111...1111` for the first time changes its storage slot from **zero to non-zero** (`0` $\rightarrow$ `250e18`), which allocates a new state-trie leaf (`20,000` gas + `2,100` cold access gas under EIP-2200 / EIP-2929).
+
+---
+
+### Topic / symbol: `init_wallet_table` and Multi-Token SQLite Upsert (`read_token.py`)
+- **Source path:** `labs/solidity/read_token.py` (lines 55–128)
+- **Function/class:** `init_wallet_table(conn: sqlite3.Connection) -> None`, `main()`
+- **Git revision or diff baseline:** Working tree on `feature/web3-solidity-lab` relative to `3effe17`
+- **Code status:** Applied, Executed & Verified (`Saved 2 on-chain balances to SQLite: [('BLOCKY', 999750.0, '0x39e1B4440B08122Cc54772c2181899A86b03569f'), ('LINK', 25.0, '0x779877A7B0D9E8603169DdbD7836e478b4624789')]`)
+
+#### Line-by-line explanation (`labs/solidity/read_token.py`, lines 55–128)
+- **Lines 56–71 (`init_wallet_table`):** Creates `wallet_balances` with composite `PRIMARY KEY (wallet_address, token_address)`, storing `raw_balance TEXT NOT NULL` and `human_balance REAL NOT NULL`.
+- **Lines 85–115 (`for label, token_address in TOKENS.items():` & `ON CONFLICT(wallet_address, token_address) DO UPDATE`):**
+  - Queries `BlockyToken` and `Chainlink LINK` using the same `ERC20_ABI`.
+  - Executes parameterized `INSERT INTO wallet_balances ... ON CONFLICT(wallet_address, token_address) DO UPDATE SET raw_balance = excluded.raw_balance, human_balance = excluded.human_balance, fetched_at = excluded.fetched_at`.
+  - Passes `str(raw_balance)` so 256-bit EVM integers (`uint256`, up to \(1.15 \times 10^{77}\)) never overflow SQLite's signed 64-bit `INTEGER` limit (\(9.22 \times 10^{18}\), or ~9.22 tokens at 18 decimals).
+
