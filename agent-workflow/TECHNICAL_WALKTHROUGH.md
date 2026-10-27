@@ -163,3 +163,30 @@ While `read_token.py` performs free, read-only queries (`eth_call`) against a si
   - Executes parameterized `INSERT INTO wallet_balances ... ON CONFLICT(wallet_address, token_address) DO UPDATE SET raw_balance = excluded.raw_balance, human_balance = excluded.human_balance, fetched_at = excluded.fetched_at`.
   - Passes `str(raw_balance)` so 256-bit EVM integers (`uint256`, up to \(1.15 \times 10^{77}\)) never overflow SQLite's signed 64-bit `INTEGER` limit (\(9.22 \times 10^{18}\), or ~9.22 tokens at 18 decimals).
 
+---
+
+### Topic / symbol: Lab 03 — Applied Cryptography in Python (`01_hashing_and_selectors.py`, `02_keys_and_signatures.py`, `03_merkle_tree.py`)
+- **Source paths:** `labs/crypto/01_hashing_and_selectors.py`, `labs/crypto/02_keys_and_signatures.py`, `labs/crypto/03_merkle_tree.py`
+- **Git revision or diff baseline:** `feature/crypto-python-haskell` merged into `dev`
+- **Code status:** Applied, Executed & Verified
+
+#### 1. `labs/crypto/01_hashing_and_selectors.py` (Lines 1–53)
+- **Lines 14–22 (`hashlib.sha256` vs. `eth_utils.keccak`):** Computes both the 256-bit SHA-256 digest (`0x756f64d2...`) and Ethereum's Keccak-256 sponge digest (`0x5a1329df...`) for `b"Blocky"`.
+- **Lines 24–29 (4-byte ABI Function Selectors):** Hashes canonical Solidity signatures (`"name()"`, `"balanceOf(address)"`, `"transfer(address,uint256)"`) with `keccak(text=sig)` and slices the first 4 bytes (`[:8]` hex chars) to produce `0x06fdde03`, `0x70a08231`, and `0xa9059cbb`.
+- **Lines 31–48 (Direct EVM Storage Slot Calculation & `eth_getStorageAt`):**
+  - ABI-encodes `(WALLET_ADDRESS, BALANCE_OF_SLOT=4)` as two 32-byte padded words (`64` bytes total) via `eth_abi.encode(["address", "uint256"], [WALLET_ADDRESS, 4])` and hashes them with `keccak(...)` to obtain storage slot `0x469860738220718199df26191107d0d2f975d42e6294cd6e3d83fcc7594e77f7`.
+  - Calls `w3.eth.get_storage_at(TOKEN_ADDRESS, locker_slot_hash)` to read the raw 32-byte word (`0x0000...d3b48e5c617c29580000`) directly from Sepolia state without an ABI, decoding `999,750.00 BLOCKY`.
+
+#### 2. `labs/crypto/02_keys_and_signatures.py` (Lines 1–57)
+- **Lines 10–14 (`secrets.token_bytes(32)` & `keys.PrivateKey`):** Uses the OS CSPRNG (`secrets`) to generate 256 bits of cryptographic entropy as a raw private key.
+- **Lines 18–36 (`secp256k1` Public Key $\rightarrow$ `keccak256` $\rightarrow$ Last 20 Bytes):**
+  - Multiplies the private scalar by the `secp256k1` generator point $G$ (`priv_key.public_key`) to obtain the 64-byte uncompressed $(X, Y)$ public key.
+  - Hashes the 64-byte public key with `keccak(raw_pub_bytes)` and slices the last 20 bytes (`pub_key_hash[-20:]`) with EIP-55 checksum formatting (`to_checksum_address`), proving `manual_address == w3.eth.account.from_key(raw_private_bytes).address`.
+- **Lines 39–53 (ECDSA Signing & `ecrecover`):** Signs a 32-byte message digest (`priv_key.sign_msg_hash(message_hash)`) to produce `(v, r, s)` and recovers the signer's public key and address via `signature.recover_public_key_from_msg_hash(message_hash)` without accessing the private key.
+
+#### 3. `labs/crypto/03_merkle_tree.py` (Lines 1–64)
+- **Lines 4–11 (`hash_leaf`, `hash_pair`):** Hashes individual leaves with `keccak(text=...)` and parent nodes with `keccak(left + right)` (64 bytes $\rightarrow$ 32 bytes).
+- **Lines 14–59 (Tree Construction, Inclusion Proof & Tamper Detection):**
+  - Computes 4 leaf hashes (`h0..h3`), 2 branch hashes (`h01`, `h23`), and the 32-byte `merkle_root` (`0xdcf68923d0be1adf31e56beb3eaa6a469b52409c87c19c99b0c048d733e6d0f7`).
+  - Verifies that `Tx0` is included in `merkle_root` using only the 2 sibling hashes `(h1, h23)` (`Valid Proof? True`), and demonstrates that altering `250 BLOCKY` to `999999 BLOCKY` changes `fake_root` completely (`Matches Block Root? False`).
+

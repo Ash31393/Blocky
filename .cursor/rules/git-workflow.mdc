@@ -3,7 +3,7 @@ description: Branch safety, review checkpoints, and meaningful Git change detect
 alwaysApply: true
 ---
 # Git and checkpoint workflow
-Read `agent-workflow/WORKFLOW_SETTINGS.yaml` before acting. Respect current branch and working tree; check `git status --short --branch`, `git diff --stat`, `git diff`, and staged equivalents when appropriate. Determine base (`dev` if present/confirmed; otherwise ask or use documented default). Never assume all changed files were changed by the agent.
+Read `agent-workflow/WORKFLOW_SETTINGS.yaml` before acting. Respect current branch and working tree; check `git status --short --branch`, `git diff --stat`, `git diff`, and staged equivalents when appropriate. The canonical integration branch is `dev`: create a `feature/...` branch from `dev` for each new feature/lab, and merge into `dev` once the feature is complete and approved. Never assume all changed files were changed by the agent.
 
 A meaningful change includes new behavior, new function/class, substantive refactor, bug fix changing behavior, API/data integration, environment/tooling configuration, or completed exercise. Ignore whitespace-only and trivial save churn unless requested.
 

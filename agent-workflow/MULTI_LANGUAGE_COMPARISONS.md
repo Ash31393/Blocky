@@ -87,3 +87,16 @@
 | **PostgreSQL** (`NUMERIC(78, 0)`) | `raw_balance NUMERIC(78, 0) NOT NULL, human_balance NUMERIC(78, 18) NOT NULL, PRIMARY KEY (wallet_address, token_address)` | PostgreSQL's arbitrary-precision `NUMERIC(78, 0)` natively holds up to 78 decimal digits (covering \(2^{256}-1 \approx 1.1579 \times 10^{77}\)) and supports exact server-side arithmetic (`SUM`, `>`, `ORDER BY`) without `TEXT` or `float64` precision loss. |
 | **Rust + `sqlx`** (SQLite or Postgres) | `sqlx::query!("INSERT INTO wallet_balances ... ON CONFLICT (wallet_address, token_address) DO UPDATE ...", ...).execute(&pool).await?;` | `sqlx::query!` connects to the development database at **compile time** to verify SQL syntax, table/column names, and Rust parameter types before the binary can compile. |
 
+---
+
+### Concept: Cryptographic Primitives & Recursive Merkle Trees (Python vs. Haskell vs. Solidity)
+- **Source language and path:** Python — `labs/crypto/01_hashing_and_selectors.py`, `02_keys_and_signatures.py`, `03_merkle_tree.py`
+- **Revision:** `feature/crypto-python-haskell` merged into `dev`
+- **Chosen enabled comparison languages:** `python`, `haskell`, `solidity`, `rust`
+
+| Concept | Python (`labs/crypto/`) | Haskell (Pure Functional Math) | Solidity (EVM On-Chain) |
+|---|---|---|---|
+| **Mapping Slot Hash** | `keccak(encode(["address", "uint256"], [addr, 4]))` | `mappingSlot addr s = keccak256 (pad32 addr <> pad32 s)` | `balanceOf[addr]` *(compiler generates `keccak256(abi.encode(addr, 4))` automatically)* |
+| **Address Derivation** | `to_checksum_address(keccak(priv.public_key.to_bytes())[-20:])` | `deriveAddress = takeLast20Bytes . keccak256 . derivePublicKey` | `ecrecover(hash, v, r, s)` returns `address` directly in EVM precompile `0x01` |
+| **Merkle Tree Definition** | `hash_pair(left: bytes, right: bytes) -> bytes` over lists | `data MerkleTree = Leaf Hash \| Node Hash MerkleTree MerkleTree` | `keccak256(abi.encodePacked(left, right))` inside `verifyProof` |
+

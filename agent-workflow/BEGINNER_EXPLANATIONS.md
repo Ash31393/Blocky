@@ -123,3 +123,15 @@ human_balance = raw_balance / (10**decimals)             # shifts decimal point 
 
 **What to remember:** Use `ON CONFLICT ... DO UPDATE` (`excluded.<column>`) to keep a single up-to-date row per `(wallet_address, token_address)`, and always store 256-bit raw blockchain integers as `TEXT` in SQLite to prevent 64-bit integer overflow.
 
+---
+
+### Topic: Hashing, 32-Byte EVM Boxes, Keys & Merkle Trees (`labs/crypto/01..03_*.py`)
+- **Source:** `labs/crypto/01_hashing_and_selectors.py`, `labs/crypto/02_keys_and_signatures.py`, `labs/crypto/03_merkle_tree.py`
+- **Revision:** `feature/crypto-python-haskell` merged into `dev`
+
+**Plain-English summary & analogies:**
+1. **Cryptographic Hash Functions (`SHA-256` & `Keccak-256`):** Like a **one-way industrial paint blender**—any amount of input data produces a fixed 64-hex-character (32-byte) color code, deterministic every time, impossible to un-blend, and changing 1 letter flips half the output bits.
+2. **32-Byte Boxes (`eth_abi.encode`) & `mapping` Lockers:** The EVM is a cargo ship that only accepts **32-byte (64-hex-char) shipping containers**, filling smaller items (like a 20-byte wallet address or slot `#4`) with `00` bubble wrap on the left. Whenever Solidity sees `balanceOf[wallet]`, its square brackets secretly run `keccak256(pad32(wallet) + pad32(4))` to calculate that wallet's personal shelf number in a $2^{256}$-shelf warehouse.
+3. **Private Key $\rightarrow$ Public Key $\rightarrow$ Address (`02_keys_and_signatures.py`):** `secrets.token_bytes(32)` flips a hardware coin 256 times to birth a 32-byte Private Key; elliptic curve multiplication (`secp256k1`) turns it into a 64-byte Public Key; and the last 20 bytes of `keccak256(public_key)` become your `0x...` Wallet Address.
+4. **Merkle Trees (`03_merkle_tree.py`):** A **March Madness tournament bracket of hashes** where transactions pair up and hash together until one championship hash (**Merkle Root**) sits at the top of the block—allowing anyone to prove a transaction was in the block using only $\log_2(N)$ sibling hashes!
+

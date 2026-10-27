@@ -138,7 +138,9 @@ testing:
   auto_fix_failed_tests: false
 
 git_workflow:
+  base_branch: dev
   use_feature_branches: true
+  merge_feature_into_dev_when_complete: true
   review_diff_before_commit: true
   explain_commit_changes: true
   use_pull_requests: true
